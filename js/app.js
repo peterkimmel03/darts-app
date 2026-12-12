@@ -3,6 +3,9 @@
   let matchState = null;
   let selectedMult = 1;
   let modalPlayers = ['Spieler 1', 'Spieler 2'];
+  let advanceTimer = null;
+  let autoDetectInterval = null;
+  let lastAutoDetectTime = 0;
 
   // DOM Elements
   const navBtns = document.querySelectorAll('.nav-btn');
@@ -103,7 +106,8 @@
 
   function recordTurnAndAdvance(name, pts, darts, chkAttempt, chkHit) {
     window.DartsStorage.recordTurnStats(name, pts, darts, chkAttempt, chkHit);
-    setTimeout(() => {
+    clearTimeout(advanceTimer);
+    advanceTimer = setTimeout(() => {
       if (!matchState.winner) {
         window.DartsEngine.nextTurn(matchState);
         window.DartsBoardUI.clearPins();
@@ -114,12 +118,14 @@
 
   document.getElementById('undoDartBtn').addEventListener('click', () => {
     if (!matchState) return;
+    clearTimeout(advanceTimer);
     window.DartsEngine.undoLastDart(matchState);
     renderMatch();
   });
 
   document.getElementById('nextTurnBtn').addEventListener('click', () => {
     if (!matchState || matchState.winner) return;
+    clearTimeout(advanceTimer);
     const activePlayer = matchState.players[matchState.activeIndex];
     const turnPts = matchState.currentTurnDarts.reduce((s, d) => s + d.score, 0);
     if (matchState.currentTurnDarts.length > 0) {
@@ -146,6 +152,15 @@
         let subInfo = `Ø ${avg} • ${p.dartsThrown} Darts`;
         if (matchState.mode === 'clock') {
           subInfo = `Ziel: ${p.clockTarget <= 20 ? p.clockTarget : 'BULL'}`;
+        } else if (matchState.mode === 'cricket') {
+          const marksStr = [20, 19, 18, 17, 16, 15, 25]
+            .map((t) => {
+              const m = p.cricketMarks[t] || 0;
+              const sym = m === 0 ? '·' : m === 1 ? '/' : m === 2 ? 'X' : '⦻';
+              return `${t === 25 ? 'B' : t}:${sym}`;
+            })
+            .join(' ');
+          subInfo = `<span style="font-family:monospace;font-size:0.75rem">${marksStr}</span>`;
         }
         return `
           <div class="player-card ${isActive ? 'active' : ''} ${isWinner ? 'winner' : ''}">
@@ -233,6 +248,13 @@
     }
   });
 
+  playerNameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      document.getElementById('addPlayerBtn').click();
+    }
+  });
+
   document.getElementById('newGameModalBtn').addEventListener('click', () => {
     renderModalPlayers();
     newGameModal.classList.remove('hidden');
@@ -276,6 +298,25 @@
     camMiniStatus.textContent = active ? '📷 Kamera: Aktiv' : '📷 Kamera: Aus';
     camMiniStatus.className = `cam-pill ${active ? 'online' : 'offline'}`;
     camOverlayHint.textContent = msg;
+
+    clearInterval(autoDetectInterval);
+    if (active) {
+      autoDetectInterval = setInterval(() => {
+        const autoOn = document.getElementById('autoDetectToggle').checked;
+        if (!autoOn || !window.DartsCamera.isCalibrated()) return;
+        const now = Date.now();
+        if (now - lastAutoDetectTime < 2200) return;
+        const sens = parseInt(document.getElementById('sensitivitySlider').value, 10);
+        const minArea = parseInt(document.getElementById('minAreaSlider').value, 10);
+        const res = window.DartsCamera.detectDart(camCanvas, sens, minArea);
+        if (!res.error && res.hit) {
+          lastAutoDetectTime = now;
+          lastDetectedText.textContent = `🎯 Auto-Erkannt: ${res.hit.label} (${res.hit.score} Pkt)`;
+          handleThrow(res.hit);
+          window.DartsCamera.captureBackground(camCanvas);
+        }
+      }, 900);
+    }
   }
 
   startCamBtn.addEventListener('click', () => {
