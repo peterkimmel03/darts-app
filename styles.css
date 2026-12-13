@@ -415,9 +415,28 @@ button:disabled {
 
 .dartboard-container {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   padding: 8px;
+  gap: 8px;
+}
+
+.board-hover-preview {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.dartboard-container svg path[data-base]:hover,
+.dartboard-container svg circle[data-base]:hover {
+  filter: brightness(1.35);
+  stroke: #f59e0b;
+  stroke-width: 1.8;
 }
 
 .dartboard-container svg {

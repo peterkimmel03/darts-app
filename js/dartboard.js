@@ -71,6 +71,27 @@ window.DartsBoardUI = (function () {
     container.innerHTML = svg;
 
     const svgEl = container.querySelector('#dartboardSvg');
+    const previewEl = document.createElement('div');
+    previewEl.className = 'board-hover-preview';
+    previewEl.textContent = 'Feld: — (Klicke zum Werfen)';
+    container.prepend(previewEl);
+
+    svgEl.addEventListener('mousemove', (e) => {
+      const target = e.target;
+      if (target.dataset && target.dataset.base) {
+        const base = parseInt(target.dataset.base, 10);
+        const mult = parseInt(target.dataset.mult, 10);
+        const hit = window.DartsEngine.makeHit(base, mult);
+        previewEl.textContent = `Feld: ${hit.label} (${hit.score} Pkt)`;
+      } else {
+        previewEl.textContent = 'Feld: MISS (0 Pkt)';
+      }
+    });
+
+    svgEl.addEventListener('mouseleave', () => {
+      previewEl.textContent = 'Feld: — (Klicke zum Werfen)';
+    });
+
     svgEl.addEventListener('click', (e) => {
       const target = e.target;
       if (target.dataset && target.dataset.base) {
